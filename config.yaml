@@ -1,0 +1,98 @@
+# ===================================================================
+# TRPO (Trust Region Policy Optimization) on LunarLanderContinuous-v3
+# ===================================================================
+
+# --- Environment Settings ---
+environment:
+  name: "LunarLanderContinuous-v3"
+
+# --- Reproducibility ---
+seed: 42
+
+# --- Training Loop Settings ---
+training:
+  # Total number of episodes to train for.
+  # LunarLander requires many episodes because it has a sparse-ish reward
+  # structure and must learn to coordinate two continuous thrust outputs.
+  num_episodes: 3000
+
+  # Average reward (over plot_window episodes) that triggers early stopping.
+  # LunarLanderContinuous-v3 is considered "solved" at an average of 200.
+  target_reward: 200
+
+  # How often (in episodes) to print progress to the console.
+  print_every: 50
+
+  # How often (in episodes) to save a checkpoint of the model and history.
+  # Set to 0 to disable periodic checkpointing (only saves at the end).
+  checkpoint_every: 200
+
+  # Window size for computing the moving average of rewards in logs and plots.
+  # Also used for early stopping checks. Higher values = smoother curves.
+  plot_window: 50
+
+  # Number of episodes to run during deployment visualization.
+  deploy_trials: 5
+
+  # Execution mode:
+  #   "new"    - Train from scratch
+  #   "resume" - Load saved model and history, then continue training
+  #   "deploy" - Load saved model and visualize the agent playing
+  mode: "resume"
+
+# --- Agent Hyperparameters ---
+agent:
+  # Learning rate for value network only (TRPO computes policy step size from trust region)
+  lr_value: 0.005
+
+  # Discount factor for future rewards.
+  # 0.99 is standard for environments with moderate episode lengths.
+  gamma: 0.99
+
+  # GAE lambda for advantage estimation.
+  # Interpolates between TD(0) (lambda=0, high bias) and Monte Carlo (lambda=1, high variance).
+  gae_lambda: 0.95
+
+  # Trust region constraint (max KL divergence per update).
+  # Smaller delta = more conservative updates = slower but more stable training.
+  # Larger delta = more aggressive updates = faster but risk of instability.
+  max_kl: 0.01
+
+  # Conjugate gradient parameters
+  cg_iters: 10        # max CG iterations for solving H^{-1}g
+  cg_damping: 0.01    # damping for Fisher-vector product (regularization)
+
+  # Line search parameters
+  line_search_steps: 10    # max backtracking steps
+  line_search_decay: 0.8   # step size multiplier each backtrack
+
+  # Batch size: minimum number of timesteps to collect before each policy update.
+  # Collects complete episodes until this threshold is reached, then updates.
+  # Larger batches give lower-variance gradient estimates for the CG solver.
+  batch_size: 512
+
+  # Network architecture
+  hidden_size: 128
+
+  # Maximum gradient norm for value network gradient clipping.
+  grad_clip_norm: 0.5
+
+  # Small epsilon for numerical stability. Used in two places:
+  #   - Jacobian correction: log(1 - tanh^2(x) + eps) to avoid log(0) near +/-1
+  #   - Advantage normalization: A_t / (std + eps) to avoid division by zero
+  eps: 0.000001
+
+  # Clamping bounds for the policy's standard deviation output.
+  # Prevents sigma from collapsing to zero (too little exploration)
+  # or exploding to large values (too much noise).
+  sigma_eps: 0.00001   # numerical stability floor added before clamping
+  sigma_min: 0.05
+  sigma_max: 5.0
+
+# --- File Paths ---
+paths:
+  results_dir: "trpo_results"
+  folder_name: "TRPO_GAE"
+  model_filename: "trpo_lunarlander.pth"
+  history_filename: "training_history.npz"
+  plot_filename: "training_plots.png"
